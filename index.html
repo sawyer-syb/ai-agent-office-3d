@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 办公室 3D · AI Agent Office 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --bg:#f6efe4; --card:#fffdf8; --ink:#3d3227; --ink2:#8a7a66;
+    --line:#eadfce; --accent:#e8933f; --accent2:#57a773;
+    --todo:#f3e9d7; --doing:#fdeeda; --review:#e7f2e7;
+    --shadow:0 4px 18px rgba(120,90,40,.10);
+  }
+  html,body{ height:100%; }
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink);
+  }
+  button{ font-family:inherit; cursor:pointer; }
+  input,select,textarea{ font-family:inherit; }
+
+  .app{ display:flex; min-height:100vh; }
+
+  /* ---------- sidebar ---------- */
+  .sidebar{
+    width:224px; flex:0 0 224px; padding:20px 14px;
+    background:linear-gradient(180deg,#fff8ec,#fdf3e3);
+    border-right:1px solid var(--line);
+    position:sticky; top:0; height:100vh; overflow-y:auto;
+  }
+  .sidebar h1{ font-size:19px; letter-spacing:.5px; }
+  .sidebar .sub{ color:var(--ink2); font-size:12px; margin:4px 0 16px; }
+  .space-list{ display:flex; flex-direction:column; gap:8px; }
+  .space-btn{
+    text-align:left; border:1px solid var(--line); background:#fffdf8;
+    border-radius:12px; padding:10px 12px; transition:.15s;
+  }
+  .space-btn:hover{ border-color:var(--accent); }
+  .space-btn.active{ background:#fdeeda; border-color:var(--accent); box-shadow:var(--shadow); }
+  .space-btn .nm{ font-size:14px; font-weight:600; }
+  .space-btn .ds{ font-size:12px; color:var(--ink2); margin-top:2px; }
+  .side-note{ margin-top:16px; font-size:12px; line-height:1.7; color:var(--ink2);
+    background:#fffdf8; border:1px dashed var(--line); border-radius:12px; padding:10px 12px; }
+
+  /* ---------- main ---------- */
+  .main{ flex:1; min-width:0; padding:18px; display:flex; flex-direction:column; gap:14px; }
+
+  .scene-card{ background:var(--card); border:1px solid var(--line); border-radius:18px;
+    box-shadow:var(--shadow); overflow:hidden; }
+  .scene-top{ display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); flex-wrap:wrap;}
+  .scene-top .t{ font-weight:700; font-size:15px; }
+  .chip{ font-size:12px; background:#f3e9d7; color:#7a5c2e; border-radius:999px; padding:3px 10px; }
+  .chip.green{ background:#e7f2e7; color:#35704a; }
+  .scene-wrap{ position:relative; width:100%; aspect-ratio:16/8.2; background:#efe6d4; }
+  .scene-wrap canvas{ display:block; width:100%; height:100%; }
+  .scene-bottom{ padding:8px 14px; font-size:12px; color:var(--ink2); border-top:1px solid var(--line); }
+  .cdn-fail{
+    position:absolute; inset:0; display:none; align-items:center; justify-content:center;
+    text-align:center; padding:24px; background:#fdf6e9; color:#7a5c2e; font-size:14px; line-height:1.9;
+  }
+  .bubble-layer{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .bubble{
+    position:absolute; transform:translate(-50%,-100%); max-width:170px;
+    background:#fff; border:1px solid var(--line); border-radius:12px; padding:4px 9px;
+    font-size:12px; line-height:1.45; color:var(--ink); box-shadow:0 3px 10px rgba(120,90,40,.15);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .bubble::after{ content:""; position:absolute; left:50%; bottom:-5px; width:9px; height:9px;
+    background:#fff; border-right:1px solid var(--line); border-bottom:1px solid var(--line);
+    transform:translateX(-50%) rotate(45deg); }
+
+  /* ---------- employee strip ---------- */
+  .strip{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 8px; }
+  .emp-card{
+    flex:0 0 128px; background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:10px; cursor:pointer; transition:.15s; box-shadow:var(--shadow);
+  }
+  .emp-card:hover{ transform:translateY(-2px); border-color:var(--accent); }
+  .emp-card .avatar{ width:38px; height:38px; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; font-weight:700; color:#fff; font-size:15px; margin-bottom:6px; }
+  .emp-card .nm{ font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .emp-card .rl{ font-size:11px; color:var(--ink2); }
+  .emp-card .st{ margin-top:6px; display:flex; gap:4px; flex-wrap:wrap; }
+  .tag{ font-size:10px; border-radius:999px; padding:2px 7px; background:#f3e9d7; color:#7a5c2e; }
+  .tag.mood{ background:#eef3fb; color:#3d6396; }
+
+  /* ---------- lower area ---------- */
+  .lower{ display:grid; grid-template-columns:minmax(0,2fr) minmax(280px,1fr); gap:14px; align-items:start; }
+  .panel{ background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow); padding:14px; }
+  .panel h2{ font-size:15px; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .panel h2 .hint{ font-size:12px; color:var(--ink2); font-weight:400; }
+
+  .board{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .col{ border-radius:14px; padding:10px; min-height:180px; }
+  .col.todo{ background:var(--todo); } .col.doing{ background:var(--doing); } .col.review{ background:var(--review); }
+  .col h3{ font-size:13px; margin-bottom:8px; display:flex; justify-content:space-between; }
+  .col h3 .cnt{ background:#fff; border-radius:999px; padding:0 8px; font-size:12px; }
+  .task{
+    background:#fff; border:1px solid var(--line); border-radius:12px; padding:9px 10px; margin-bottom:8px;
+    box-shadow:0 2px 6px rgba(120,90,40,.06);
+  }
+  .task .tt{ font-size:13px; font-weight:600; line-height:1.5; }
+  .task .nt{ font-size:12px; color:var(--ink2); margin-top:3px; line-height:1.5; }
+  .task .row{ display:flex; align-items:center; gap:5px; margin-top:8px; flex-wrap:wrap; }
+  .who{ font-size:11px; color:#fff; border-radius:999px; padding:2px 8px; }
+  .who.none{ background:#b8a88f; }
+  .tbtn{ font-size:11px; border:1px solid var(--line); background:#fffdf8; border-radius:999px; padding:2px 8px; }
+  .tbtn:hover{ border-color:var(--accent); }
+  .tbtn.approve{ background:var(--accent2); border-color:var(--accent2); color:#fff; font-weight:700; }
+  .tbtn.del{ color:#b0563a; }
+  .empty{ font-size:12px; color:var(--ink2); text-align:center; padding:14px 0; }
+
+  .right-col{ display:flex; flex-direction:column; gap:14px; }
+  .form-row{ margin-bottom:10px; }
+  .form-row label{ display:block; font-size:12px; color:var(--ink2); margin-bottom:4px; }
+  .form-row input,.form-row select{ width:100%; border:1px solid var(--line); border-radius:10px;
+    padding:8px 10px; font-size:13px; background:#fff; color:var(--ink); }
+  .dispatch-btn{ width:100%; border:none; background:var(--accent); color:#fff; font-weight:700;
+    font-size:14px; border-radius:12px; padding:10px; }
+  .dispatch-btn:hover{ filter:brightness(1.05); }
+
+  .perf{ background:#fffdf5; border:6px solid #a9805a; border-radius:10px; padding:10px 12px;
+    box-shadow:inset 0 0 0 2px #d9bd93; }
+  .perf-row{ display:flex; align-items:center; gap:8px; padding:5px 2px; border-bottom:1px dashed #e6d9bd; font-size:13px; }
+  .perf-row:last-child{ border-bottom:none; }
+  .perf-row .dot{ width:10px; height:10px; border-radius:50%; flex:0 0 10px; }
+  .perf-row .nm{ font-weight:600; width:86px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .perf-row .lb{ color:var(--ink2); font-size:12px; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .perf-row .ct{ font-weight:800; color:#b56a1d; }
+  .perf-note{ font-size:11px; color:var(--ink2); margin-top:8px; line-height:1.6; }
+
+  /* ---------- modal ---------- */
+  .modal-mask{ position:fixed; inset:0; background:rgba(61,50,39,.45); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:16px; }
+  .modal-mask.show{ display:flex; }
+  .modal{ background:var(--card); border-radius:18px; max-width:430px; width:100%; padding:20px;
+    box-shadow:0 18px 50px rgba(0,0,0,.25); max-height:88vh; overflow-y:auto; }
+  .modal .head{ display:flex; gap:12px; align-items:center; margin-bottom:10px; }
+  .modal .avatar{ width:52px; height:52px; border-radius:50%; color:#fff; font-weight:800;
+    display:flex; align-items:center; justify-content:center; font-size:20px; flex:0 0 52px; }
+  .modal .nm{ font-size:18px; font-weight:800; }
+  .modal .rl{ font-size:12px; color:var(--ink2); }
+  .modal .duty{ font-size:13px; line-height:1.75; background:#fdf6e9; border-radius:12px; padding:10px 12px; }
+  .modal .sec{ margin-top:14px; }
+  .modal .sec .lb{ font-size:12px; color:var(--ink2); margin-bottom:6px; }
+  .mood-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .mood-btn{ border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 12px; font-size:12px; }
+  .mood-btn.on{ background:#eef3fb; border-color:#5b8dd9; color:#2c4f7c; font-weight:700; }
+  .status-line{ display:flex; gap:6px; }
+  .status-line input{ flex:1; border:1px solid var(--line); border-radius:10px; padding:7px 10px; font-size:13px; }
+  .status-line button,.preset-row button{ border:1px solid var(--line); background:#fffdf8; border-radius:10px; padding:7px 12px; font-size:12px; }
+  .preset-row{ display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .modal .close-btn{ margin-top:18px; width:100%; border:none; background:var(--ink); color:#fff;
+    border-radius:12px; padding:10px; font-size:14px; }
+
+  .toast{ position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(20px);
+    background:#3d3227; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px;
+    opacity:0; pointer-events:none; transition:.25s; z-index:60; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .confetti{ position:fixed; width:9px; height:14px; z-index:55; pointer-events:none; border-radius:2px; }
+
+  @media (max-width: 960px){
+    .app{ flex-direction:column; }
+    .sidebar{ width:100%; flex:none; height:auto; position:static; padding:12px; }
+    .space-list{ flex-direction:row; overflow-x:auto; padding-bottom:4px; }
+    .space-btn{ flex:0 0 auto; }
+    .side-note{ display:none; }
+    .main{ padding:12px; }
+    .scene-wrap{ aspect-ratio:4/3.4; }
+    .lower{ grid-template-columns:1fr; }
+    .board{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <h1>🏢 董事长巡视</h1>
+    <div class="sub">AI 办公室 3D · AI Agent Office 3D</div>
+    <div class="space-list" id="spaceList"></div>
+    <div class="side-note">无论选哪个空间，全员都还是在楼下这间大办公室里办公——空间是分类入口，3D 场景始终是同一间办公室。</div>
+  </aside>
+
+  <main class="main">
+    <section class="scene-card">
+      <div class="scene-top">
+        <span class="t">🛋️ 大办公室</span>
+        <span class="chip green" id="headCount">8 位员工在岗</span>
+        <span class="chip" id="clockChip">--:--</span>
+      </div>
+      <div class="scene-wrap" id="sceneWrap">
+        <div class="bubble-layer" id="bubbleLayer"></div>
+        <div class="cdn-fail" id="cdnFail">
+          <div>😿 3D 引擎（Three.js）没加载出来，多半是网络打不开 CDN。<br>
+          检查一下网络再刷新页面就好——下面的看板、派活、绩效都还能正常用。</div>
+        </div>
+      </div>
+      <div class="scene-bottom">点小人看员工卡 · 拖动旋转 · 滚轮/双指缩放 · 员工会轮流离席去白板、饮水机、窗边串门</div>
+    </section>
+
+    <section class="strip" id="empStrip"></section>
+
+    <div class="lower">
+      <section class="panel">
+        <h2>📋 任务看板 <span class="hint">卡片可以前后移列；在「待董事长审核」点通过，负责人绩效 +1</span></h2>
+        <div class="board" id="board"></div>
+      </section>
+
+      <div class="right-col">
+        <section class="panel">
+          <h2>🖊️ 董事长派活</h2>
+          <div class="form-row">
+            <label for="fTitle">新任务</label>
+            <input id="fTitle" type="text" placeholder="比如：写一封道歉信">
+          </div>
+          <div class="form-row">
+            <label for="fNote">备注（可选）</label>
+            <input id="fNote" type="text" placeholder="比如：语气诚恳一点，周五前交">
+          </div>
+          <div class="form-row">
+            <label for="fWho">派给谁</label>
+            <select id="fWho"></select>
+          </div>
+          <button class="dispatch-btn" id="dispatchBtn">派下去</button>
+        </section>
+
+        <section class="panel">
+          <h2>🏆 员工绩效白板</h2>
+          <div class="perf" id="perfBoard"></div>
+          <div class="perf-note">规则：任务走到「待董事长审核」后，董事长点「通过 ✓」，负责人完成次数 +1，并有庆祝动画。</div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ================================================================
+   AI 办公室 3D（单文件静态版）
+   数据全部存 localStorage，刷新不丢；无后端、无构建。
+   ================================================================ */
+var LS_KEY = "ai-agent-office-3d-v1";
+
+var SPACES = [
+  { id:"hq",      name:"总裁办公室", desc:"全员总览" },
+  { id:"drama",   name:"短剧工作台", desc:"轻动画短片" },
+  { id:"content", name:"内容工作台", desc:"图文创作" },
+  { id:"design",  name:"设计工作台", desc:"海报与视觉" },
+  { id:"office",  name:"办公工作台", desc:"报表与文档" }
+];
+
+var MOODS = ["认真工作","开心","思考","摸鱼","生气"];
+var STATUS_PRESETS = ["值班中","待命","喝水中","思考中","刚出完片","待接通"];
+
+var EMP_SEED = [
+  { id:"Muse",   name:"Muse",   role:"总管",     color:"#e8933f", hair:"bob",
+    duty:"制作、审查、调度——出方案、写提示词包、验片把关，全办公室的活从它这儿过",
+    metricLabel:"完成验片", status:"值班中",   mood:"认真工作", completions:0 },
+  { id:"jimeng",   name:"即梦",     role:"生成师",   color:"#57a773", hair:"bun",
+    duty:"负责出图出片——定妆照、分镜图、轻动画短片都由它生成",
+    metricLabel:"今日出片", status:"刚出完片", mood:"开心",     completions:0 },
+  { id:"chatgpt",  name:"ChatGPT",  role:"文案",     color:"#5b8dd9", hair:"short",
+    duty:"标题文案、翻译、收尾杂活——董事长最后的定稿常常经它的手",
+    metricLabel:"完成任务", status:"待命",     mood:"思考",     completions:0 },
+  { id:"doubao",   name:"豆包",     role:"参谋",     color:"#9678c9", hair:"side",
+    duty:"出主意、查资料、当个第二意见",
+    metricLabel:"完成任务", status:"喝水中",   mood:"摸鱼",     completions:0 },
+  { id:"deepseek", name:"DeepSeek", role:"参谋",     color:"#3d7ea6", hair:"flat",
+    duty:"深度推理、算账核对、难题攻坚",
+    metricLabel:"完成任务", status:"思考中",   mood:"思考",     completions:0 },
+  { id:"claude",   name:"Claude",   role:"编程专员", color:"#cf6f4a", hair:"swept",
+    duty:"写代码、改 bug、技术攻坚——编程类的活归它管。跟总管 Muse 是两个员工：总管管调度，这位专管写代码。等 Anthropic API 接通后正式上岗，现在派活还干不了",
+    metricLabel:"完成任务", status:"待接通",   mood:"思考",     completions:0 },
+  { id:"grok",     name:"Grok",     role:"资讯参谋", color:"#5b6470", hair:"spiky",
+    duty:"盯热点、追快讯，新鲜事第一时间报上来——嘴快，消息也快。等 xAI API 接通后正式上岗，现在派活还干不了",
+    metricLabel:"完成任务", status:"待接通",   mood:"开心",     completions:0 },
+  { id:"gemini",   name:"Gemini",   role:"多模态参谋", color:"#5b8def", hair:"wave",
+    duty:"查资料、看图读文档，图文混合的活归它管。等 Gemini API 接通后正式上岗，现在派活还干不了",
+    metricLabel:"完成任务", status:"待接通",   mood:"认真工作", completions:0 }
+];
+
+var TASK_SEED = [
+  { title:"写一篇产品介绍文案", assigneeId:"chatgpt",  note:"800 字左右，语气轻松一点",       column:"todo" },
+  { title:"做一张活动海报",     assigneeId:"jimeng",   note:"先出 3 个方案给董事长挑",         column:"todo" },
+  { title:"整理本周数据报表",   assigneeId:"deepseek", note:"做成表格，周五前交",               column:"todo" },
+  { title:"写一集短剧脚本",     assigneeId:"Muse",   note:"先出大纲，董事长点头再写全文",     column:"todo" },
+  { title:"竞品调研一份",       assigneeId:"doubao",   note:"列优缺点就行，别写长",             column:"todo" }
+];
+
+var COLUMNS = [
+  { id:"todo",   name:"待派活" },
+  { id:"doing",  name:"干活中" },
+  { id:"review", name:"待董事长审核" }
+];
+
+var state = loadState();
+var activeSpace = "hq";
+var celebrateEmpId = null; /* 3D 庆祝钩子 */
+
+function loadState(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      var s = JSON.parse(raw);
+      if(s && s.employees && s.tasks) return s;
+    }
+  }catch(e){}
+  var s2 = {
+    employees: EMP_SEED.map(function(e){ return Object.assign({}, e); }),
+    tasks: TASK_SEED.map(function(t,i){ return Object.assign({ id: i+1 }, t); }),
+    nextTaskId: TASK_SEED.length + 1
+  };
+  saveState(s2);
+  return s2;
+}
+function saveState(s){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(s || state)); }catch(e){}
+}
+function empById(id){ for(var i=0;i<state.employees.length;i++) if(state.employees[i].id===id) return state.employees[i]; return null; }
+
+/* ---------------- toast ---------------- */
+var toastTimer = null;
+function toast(msg){
+  var el = document.getElementById("toast");
+  el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove("show"); }, 2400);
+}
+
+/* ---------------- spaces ---------------- */
+function renderSpaces(){
+  var box = document.getElementById("spaceList");
+  box.innerHTML = "";
+  SPACES.forEach(function(sp){
+    var b = document.createElement("button");
+    b.className = "space-btn" + (sp.id===activeSpace ? " active" : "");
+    b.innerHTML = '<div class="nm"></div><div class="ds"></div>';
+    b.querySelector(".nm").textContent = sp.name;
+    b.querySelector(".ds").textContent = sp.desc;
+    b.onclick = function(){ activeSpace = sp.id; renderSpaces(); };
+    box.appendChild(b);
+  });
+}
+
+/* ---------------- employee strip ---------------- */
+function renderStrip(){
+  var box = document.getElementById("empStrip");
+  box.innerHTML = "";
+  state.employees.forEach(function(e){
+    var d = document.createElement("div");
+    d.className = "emp-card";
+    d.innerHTML = '<div class="avatar"></div><div class="nm"></div><div class="rl"></div>' +
+      '<div class="st"><span class="tag stt"></span><span class="tag mood"></span></div>';
+    var av = d.querySelector(".avatar");
+    av.style.background = e.color; av.textContent = e.name.charAt(0);
+    d.querySelector(".nm").textContent = e.name;
+    d.querySelector(".rl").textContent = e.role;
+    d.querySelector(".stt").textContent = e.status;
+    d.querySelector(".mood").textContent = e.mood;
+    d.onclick = function(){ openEmpCard(e.id); };
+    box.appendChild(d);
+  });
+  document.getElementById("headCount").textContent = state.employees.length + " 位员工在岗";
+}
+
+/* ---------------- board ---------------- */
+function renderBoard(){
+  var board = document.getElementById("board");
+  board.innerHTML = "";
+  COLUMNS.forEach(function(col, ci){
+    var tasks = state.tasks.filter(function(t){ return t.column===col.id; });
+    var c = document.createElement("div");
+    c.className = "col " + col.id;
+    var h = document.createElement("h3");
+    h.innerHTML = "<span></span><span class='cnt'></span>";
+    h.querySelector("span").textContent = col.name;
+    h.querySelector(".cnt").textContent = tasks.length + " 件";
+    c.appendChild(h);
+    if(!tasks.length){
+      var em = document.createElement("div"); em.className = "empty"; em.textContent = "暂无任务";
+      c.appendChild(em);
+    }
+    tasks.forEach(function(t){
+      var card = document.createElement("div"); card.className = "task";
+      var emp = t.assigneeId ? empById(t.assigneeId) : null;
+      var html = '<div class="tt"></div>' + (t.note ? '<div class="nt"></div>' : '') + '<div class="row">';
+      html += emp ? '<span class="who"></span>' : '<span class="who none">先不指定</span>';
+      if(ci>0) html += '<button class="tbtn mv-l">← 移回</button>';
+      if(col.id==="review") html += '<button class="tbtn approve">通过 ✓</button>';
+      else if(ci<COLUMNS.length-1) html += '<button class="tbtn mv-r">移过去 →</button>';
+      html += '<button class="tbtn del">删除</button></div>';
+      card.innerHTML = html;
+      card.querySelector(".tt").textContent = t.title;
+      if(t.note) card.querySelector(".nt").textContent = t.note;
+      if(emp){ var w = card.querySelector(".who"); w.style.background = emp.color; w.textContent = emp.name; }
+      var bl = card.querySelector(".mv-l"), br = card.querySelector(".mv-r");
+      if(bl) bl.onclick = function(){ moveTask(t.id, COLUMNS[ci-1].id); };
+      if(br) br.onclick = function(){ moveTask(t.id, COLUMNS[ci+1].id); };
+      var ap = card.querySelector(".approve");
+      if(ap) ap.onclick = function(){ approveTask(t.id); };
+      card.querySelector(".del").onclick = function(){ deleteTask(t.id); };
+      c.appendChild(card);
+    });
+    board.appendChild(c);
+  });
+}
+function moveTask(id, col){
+  for(var i=0;i<state.tasks.length;i++) if(state.tasks[i].id===id) state.tasks[i].column = col;
+  saveState(); renderBoard();
+}
+function deleteTask(id){
+  state.tasks = state.tasks.filter(function(t){ return t.id!==id; });
+  saveState(); renderBoard(); toast("任务已删除");
+}
+function approveTask(id){
+  var t = null;
+  for(var i=0;i<state.tasks.length;i++) if(state.tasks[i].id===id) t = state.tasks[i];
+  if(!t) return;
+  state.tasks = state.tasks.filter(function(x){ return x.id!==id; });
+  var emp = t.assigneeId ? empById(t.assigneeId) : null;
+  if(emp){ emp.completions += 1; celebrateEmpId = emp.id; }
+  saveState(); renderBoard(); renderPerf(); renderStrip();
+  confettiBurst();
+  toast(emp ? ("🎉 「" + t.title + "」通过！" + emp.name + " 绩效 +1") : ("🎉 「" + t.title + "」通过！"));
+}
+
+/* ---------------- performance board ---------------- */
+function renderPerf(){
+  var box = document.getElementById("perfBoard");
+  box.innerHTML = "";
+  var sorted = state.employees.slice().sort(function(a,b){ return b.completions - a.completions; });
+  sorted.forEach(function(e){
+    var r = document.createElement("div"); r.className = "perf-row";
+    r.innerHTML = '<span class="dot"></span><span class="nm"></span><span class="lb"></span><span class="ct"></span>';
+    r.querySelector(".dot").style.background = e.color;
+    r.querySelector(".nm").textContent = e.name;
+    r.querySelector(".lb").textContent = e.metricLabel;
+    r.querySelector(".ct").textContent = e.completions + " 次";
+    box.appendChild(r);
+  });
+}
+
+/* ---------------- dispatch form ---------------- */
+function renderDispatch(){
+  var sel = document.getElementById("fWho");
+  sel.innerHTML = "";
+  var o0 = document.createElement("option"); o0.value = ""; o0.textContent = "先不指定";
+  sel.appendChild(o0);
+  state.employees.forEach(function(e){
+    var o = document.createElement("option"); o.value = e.id; o.textContent = e.name + "（" + e.role + "）";
+    sel.appendChild(o);
+  });
+}
+document.getElementById("dispatchBtn").onclick = function(){
+  var title = document.getElementById("fTitle").value.trim();
+  var note = document.getElementById("fNote").value.trim();
+  var who = document.getElementById("fWho").value || null;
+  if(!title){ toast("先写个任务标题吧"); return; }
+  state.tasks.push({ id: state.nextTaskId++, title: title, note: note, assigneeId: who, column: "todo" });
+  saveState(); renderBoard();
+  document.getElementById("fTitle").value = "";
+  document.getElementById("fNote").value = "";
+  var emp = who ? empById(who) : null;
+  toast(emp ? ("已派给 " + emp.name + "，在「待派活」里了") : "已放进「待派活」，还没指定负责人");
+  if(window.__officeBubble) window.__officeBubble(who, "新活收到！");
+};
+
+/* ---------------- employee card modal ---------------- */
+var modalEmpId = null;
+function openEmpCard(id){
+  modalEmpId = id;
+  var e = empById(id); if(!e) return;
+  var box = document.getElementById("modalBox");
+  box.innerHTML =
+    '<div class="head"><div class="avatar"></div><div><div class="nm"></div><div class="rl"></div></div></div>' +
+    '<div class="duty"></div>' +
+    '<div class="sec"><div class="lb">当前状态（点预设或自己写）</div>' +
+    '<div class="status-line"><input id="mStatus" type="text"><button id="mStatusBtn">改状态</button></div>' +
+    '<div class="preset-row" id="mPresets"></div></div>' +
+    '<div class="sec"><div class="lb">心情（3D 小人的表情和动作会跟着变）</div><div class="mood-btns" id="mMoods"></div></div>' +
+    '<div class="sec"><div class="lb" id="mPerf"></div></div>' +
+    '<button class="close-btn" id="mClose">关上</button>';
+  var av = box.querySelector(".avatar"); av.style.background = e.color; av.textContent = e.name.charAt(0);
+  box.querySelector(".nm").textContent = e.name;
+  box.querySelector(".rl").textContent = e.role + " · " + e.status + " · " + e.mood;
+  box.querySelector(".duty").textContent = e.duty;
+  box.querySelector("#mPerf").textContent = "🏆 " + e.metricLabel + "：" + e.completions + " 次";
+  var inp = box.querySelector("#mStatus"); inp.value = e.status;
+  box.querySelector("#mStatusBtn").onclick = function(){ setEmpStatus(id, inp.value.trim() || e.status); };
+  var pr = box.querySelector("#mPresets");
+  STATUS_PRESETS.forEach(function(p){
+    var b = document.createElement("button"); b.textContent = p;
+    b.onclick = function(){ setEmpStatus(id, p); };
+    pr.appendChild(b);
+  });
+  var mb = box.querySelector("#mMoods");
+  MOODS.forEach(function(m){
+    var b = document.createElement("button");
+    b.className = "mood-btn" + (m===e.mood ? " on" : "");
+    b.textContent = m;
+    b.onclick = function(){ setEmpMood(id, m); };
+    mb.appendChild(b);
+  });
+  box.querySelector("#mClose").onclick = closeEmpCard;
+  document.getElementById("modalMask").classList.add("show");
+}
+function closeEmpCard(){ document.getElementById("modalMask").classList.remove("show"); modalEmpId = null; }
+document.getElementById("modalMask").addEventListener("click", function(ev){
+  if(ev.target === this) closeEmpCard();
+});
+function setEmpStatus(id, s){
+  var e = empById(id); if(!e) return;
+  e.status = s; saveState(); renderStrip();
+  if(window.__officeBubble) window.__officeBubble(id, s);
+  openEmpCard(id);
+}
+function setEmpMood(id, m){
+  var e = empById(id); if(!e) return;
+  e.mood = m; saveState(); renderStrip();
+  if(window.__officeSetMood) window.__officeSetMood(id, m);
+  openEmpCard(id);
+}
+
+/* ---------------- confetti ---------------- */
+function confettiBurst(){
+  var colors = ["#e8933f","#57a773","#5b8dd9","#9678c9","#f2c14e","#ef7aa0"];
+  for(var i=0;i<36;i++){
+    (function(i){
+      var d = document.createElement("div");
+      d.className = "confetti";
+      d.style.background = colors[i % colors.length];
+      d.style.left = (50 + (Math.random()*36-18)) + "vw";
+      d.style.top = "38vh";
+      document.body.appendChild(d);
+      var dx = (Math.random()*2-1) * 220, dy = -(Math.random()*160+60), rot = Math.random()*540-270;
+      d.animate([
+        { transform:"translate(0,0) rotate(0deg)", opacity:1 },
+        { transform:"translate(" + dx + "px," + (dy+340) + "px) rotate(" + rot + "deg)", opacity:0 }
+      ], { duration: 1300 + Math.random()*700, easing:"cubic-bezier(.17,.67,.35,1)" });
+      setTimeout(function(){ d.remove(); }, 2100);
+    })(i);
+  }
+}
+
+/* ---------------- clock chip ---------------- */
+function tickClock(){
+  var d = new Date();
+  var p = function(n){ return (n<10?"0":"") + n; };
+  document.getElementById("clockChip").textContent = "🕐 " + p(d.getHours()) + ":" + p(d.getMinutes()) + ":" + p(d.getSeconds());
+}
+setInterval(tickClock, 1000); tickClock();
+
+renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
+</script>
+<script>
+"use strict";
+/* ================================================================
+   3D 办公室（Three.js r128）
+   员工轮换走动系统：轮流离席 → 白板/饮水机/窗边/同事工位 →
+   停留做小动作+冒泡 → 走回工位坐下。走路朝向移动方向、
+   手脚摆动、速度恒定不滑行；同时最多 2 人在走，间隔随机。
+   ================================================================ */
+(function(){
+  var wrap = document.getElementById("sceneWrap");
+  if(!window.THREE){
+    document.getElementById("cdnFail").style.display = "flex";
+    return;
+  }
+
+  var W = function(){ return wrap.clientWidth; }, H = function(){ return wrap.clientHeight; };
+  var renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setSize(W(), H());
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xf3e9d5);
+  scene.fog = new THREE.Fog(0xf3e9d5, 26, 46);
+
+  var camera = new THREE.PerspectiveCamera(42, W()/H(), 0.1, 100);
+  var camTarget = new THREE.Vector3(0, 0.6, -0.6);
+  var sph = { r: 15.5, theta: 0, phi: 1.02 }; /* theta 方位, phi 俯角 */
+  function applyCam(){
+    camera.position.set(
+      camTarget.x + sph.r * Math.sin(sph.phi) * Math.sin(sph.theta),
+      camTarget.y + sph.r * Math.cos(sph.phi),
+      camTarget.z + sph.r * Math.sin(sph.phi) * Math.cos(sph.theta)
+    );
+    camera.lookAt(camTarget);
+  }
+  applyCam();
+
+  /* ---------- lights ---------- */
+  scene.add(new THREE.HemisphereLight(0xfff6e6, 0xcbb489, 0.85));
+  var sun = new THREE.DirectionalLight(0xffe9c4, 0.85);
+  sun.position.set(6, 10, 4);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -11; sun.shadow.camera.right = 11;
+  sun.shadow.camera.top = 11; sun.shadow.camera.bottom = -11;
+  scene.add(sun);
+  var fill = new THREE.DirectionalLight(0xffffff, 0.25);
+  fill.position.set(-6, 8, 8); scene.add(fill);
+
+  /* ---------- helpers ---------- */
+  function mat(color, opts){
+    return new THREE.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.85, metalness: 0.02 }, opts || {}));
+  }
+  function box(w, h, d, color, x, y, z, opts){
+    var m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, opts));
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+  function cyl(rt, rb, h, color, x, y, z, opts, seg){
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 20), mat(color, opts));
+    m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+    return m;
+  }
+  function sphM(r, color, x, y, z, opts){
+    var m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat(color, opts));
+    m.position.set(x, y, z); m.castShadow = true;
+    return m;
+  }
+  function canvasTex(w, h, draw){
+    var c = document.createElement("canvas"); c.width = w; c.height = h;
+    draw(c.getContext("2d"), w, h);
+    var t = new THREE.CanvasTexture(c);
+    return t;
+  }
+
+  var ROOM = { x: 7.4, zBack: -5.2, zFront: 5.6 };
+
+  /* ---------- floor & walls ---------- */
+  var floorTex = canvasTex(512, 512, function(g){
+    g.fillStyle = "#c9a06c"; g.fillRect(0,0,512,512);
+    for(var i=0;i<8;i++){
+      g.fillStyle = i%2 ? "#c39a61" : "#cfa76e";
+      g.fillRect(0, i*64, 512, 62);
+      g.fillStyle = "rgba(120,80,40,.25)";
+      for(var j=0;j<26;j++) g.fillRect(Math.random()*512, i*64 + Math.random()*58, 20+Math.random()*50, 1.4);
+      g.fillStyle = "#a87f4c"; g.fillRect(Math.random()*512, i*64, 2, 64);
+    }
+  });
+  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(3, 2.4);
+  var floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.x*2, 11.4),
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness: .9 }));
+  floor.rotation.x = -Math.PI/2; floor.position.set(0, 0, 0.2); floor.receiveShadow = true;
+  scene.add(floor);
+
+  var wallMat = mat(0xf7ecd9), wainsMat = mat(0xe9dcc2);
+  var backWall = box(ROOM.x*2, 4.6, 0.2, 0xf7ecd9, 0, 2.3, ROOM.zBack); backWall.material = wallMat; scene.add(backWall);
+  var backWains = box(ROOM.x*2, 1.1, 0.24, 0xe9dcc2, 0, 0.55, ROOM.zBack); backWains.material = wainsMat; scene.add(backWains);
+  var leftWall = box(0.2, 4.6, 11.4, 0xf7ecd9, -ROOM.x, 2.3, 0.2); leftWall.material = wallMat; scene.add(leftWall);
+  var leftWains = box(0.24, 1.1, 11.4, 0xe9dcc2, -ROOM.x, 0.55, 0.2); leftWains.material = wainsMat; scene.add(leftWains);
+  var rightWall = box(0.2, 4.6, 11.4, 0xf2e6cf, ROOM.x, 2.3, 0.2); scene.add(rightWall);
+
+  /* sun patch on floor */
+  var patch = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.4),
+    new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.35 }));
+  patch.rotation.x = -Math.PI/2; patch.rotation.z = 0.5; patch.position.set(3.4, 0.02, -3.4);
+  scene.add(patch);
+
+  /* ---------- rug ---------- */
+  var rugTex = canvasTex(512, 512, function(g){
+    g.fillStyle = "#d96f4e"; g.beginPath(); g.arc(256,256,250,0,7); g.fill();
+    g.strokeStyle = "#f4e3c2"; g.lineWidth = 10;
+    [218, 168, 118].forEach(function(r){ g.beginPath(); g.arc(256,256,r,0,7); g.stroke(); });
+    g.fillStyle = "#f4e3c2";
+    for(var i=0;i<12;i++){
+      var a = i/12*Math.PI*2;
+      g.beginPath(); g.arc(256+Math.cos(a)*193, 256+Math.sin(a)*193, 13, 0, 7); g.fill();
+    }
+    g.fillStyle = "#b84f31"; g.beginPath(); g.arc(256,256,66,0,7); g.fill();
+    g.fillStyle = "#f4e3c2"; g.beginPath(); g.arc(256,256,44,0,7); g.fill();
+  });
+  var rug = new THREE.Mesh(new THREE.CircleGeometry(2.55, 40),
+    new THREE.MeshStandardMaterial({ map: rugTex, roughness: .95 }));
+  rug.rotation.x = -Math.PI/2; rug.position.set(0, 0.015, -0.7); rug.receiveShadow = true;
+  scene.add(rug);
+
+  /* ---------- window (back wall) ---------- */
+  (function buildWindow(){
+    var g = new THREE.Group();
+    var skyTex = canvasTex(256, 192, function(c){
+      var gr = c.createLinearGradient(0,0,0,192);
+      gr.addColorStop(0, "#8ec9ee"); gr.addColorStop(1, "#dff2ff");
+      c.fillStyle = gr; c.fillRect(0,0,256,192);
+      c.fillStyle = "rgba(255,255,255,.9)";
+      [[50,36,34],[150,26,26],[205,52,22]].forEach(function(cl){
+        c.beginPath(); c.arc(cl[0],cl[1],cl[2]*.55,0,7); c.arc(cl[0]+cl[2]*.6,cl[1]+4,cl[2]*.42,0,7); c.fill();
+      });
+      c.fillStyle = "#a8c6a2"; c.fillRect(0,150,256,42);
+      c.fillStyle = "#8fb489";
+      for(var i=0;i<9;i++){ c.beginPath(); c.arc(i*30+8, 152, 13, 0, 7); c.fill(); }
+      c.fillStyle = "#ffe9a8"; c.beginPath(); c.arc(222,30,17,0,7); c.fill();
+    });
+    var glass = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 2.0),
+      new THREE.MeshBasicMaterial({ map: skyTex }));
+    glass.position.z = 0.06; g.add(glass);
+    var fm = 0xd9c9a8;
+    g.add(box(2.9, 0.12, 0.1, fm, 0, 1.05, 0.05), box(2.9, 0.12, 0.1, fm, 0, -1.05, 0.05),
+          box(0.12, 2.2, 0.1, fm, -1.42, 0, 0.05), box(0.12, 2.2, 0.1, fm, 1.42, 0, 0.05),
+          box(0.07, 2.0, 0.07, fm, 0, 0, 0.05), box(2.7, 0.07, 0.07, fm, 0, 0, 0.05));
+    /* orange curtains */
+    [-1.62, 1.62].forEach(function(x){
+      var cur = box(0.42, 2.5, 0.14, 0xe8823f, x, 0.05, 0.16, { roughness: 1 });
+      g.add(cur);
+      g.add(box(0.46, 0.18, 0.18, 0xd96f2e, x, 1.32, 0.16));
+    });
+    g.add(box(3.7, 0.07, 0.07, 0xb08954, 0, 1.42, 0.16));
+    /* sill plant */
+    g.add(cyl(0.11, 0.09, 0.16, 0xc96f4a, -0.9, -1.2, 0.18));
+    g.add(sphM(0.17, 0x6fae5f, -0.9, -1.02, 0.18));
+    g.position.set(3.6, 2.6, ROOM.zBack + 0.12);
+    scene.add(g);
+  })();
+
+  /* ---------- paintings & clock (back wall) ---------- */
+  function painting(x, y, kind){
+    var tex = canvasTex(160, 120, function(c){
+      var gr = c.createLinearGradient(0,0,0,120);
+      if(kind===0){ gr.addColorStop(0,"#ffe3ae"); gr.addColorStop(1,"#f7b267"); }
+      else if(kind===1){ gr.addColorStop(0,"#bfe3ff"); gr.addColorStop(1,"#e8f7ff"); }
+      else { gr.addColorStop(0,"#d9ecd2"); gr.addColorStop(1,"#f4f1d8"); }
+      c.fillStyle = gr; c.fillRect(0,0,160,120);
+      c.fillStyle = kind===0 ? "#e07a4a" : "#7fae72";
+      c.beginPath(); c.arc(kind===0?118:44, kind===0?34:30, 15, 0, 7); c.fill();
+      c.fillStyle = "#6d9e63";
+      c.beginPath(); c.moveTo(0,120); c.lineTo(52,66); c.lineTo(96,120); c.fill();
+      c.fillStyle = "#598552";
+      c.beginPath(); c.moveTo(58,120); c.lineTo(112,58); c.lineTo(160,120); c.fill();
+    });
+    var p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.95, 0.06),
+      [mat(0x8a6844),mat(0x8a6844),mat(0x8a6844),mat(0x8a6844),
+       new THREE.MeshStandardMaterial({ map: tex, roughness: .9 }), mat(0x8a6844)]);
+    p.position.set(x, y, ROOM.zBack + 0.16); p.castShadow = true;
+    scene.add(p);
+  }
+  painting(-4.9, 3.1, 1); painting(-3.2, 3.25, 0); painting(0.4, 3.15, 2);
+
+  var clockCanvas = document.createElement("canvas"); clockCanvas.width = clockCanvas.height = 128;
+  var clockTex = new THREE.CanvasTexture(clockCanvas);
+  function drawClock(){
+    var c = clockCanvas.getContext("2d"), d = new Date();
+    c.clearRect(0,0,128,128);
+    c.fillStyle = "#fffdf5"; c.beginPath(); c.arc(64,64,60,0,7); c.fill();
+    c.strokeStyle = "#8a6844"; c.lineWidth = 6; c.beginPath(); c.arc(64,64,58,0,7); c.stroke();
+    c.fillStyle = "#3d3227";
+    for(var i=0;i<12;i++){ var a=i/12*Math.PI*2; c.beginPath(); c.arc(64+Math.sin(a)*48, 64-Math.cos(a)*48, i%3?2:3.6, 0, 7); c.fill(); }
+    var hA = ((d.getHours()%12) + d.getMinutes()/60)/12*Math.PI*2,
+        mA = (d.getMinutes() + d.getSeconds()/60)/60*Math.PI*2,
+        sA = d.getSeconds()/60*Math.PI*2;
+    function hand(a, len, w, col){ c.strokeStyle = col; c.lineWidth = w; c.lineCap = "round";
+      c.beginPath(); c.moveTo(64,64); c.lineTo(64+Math.sin(a)*len, 64-Math.cos(a)*len); c.stroke(); }
+    hand(hA, 28, 7, "#3d3227"); hand(mA, 42, 5, "#3d3227"); hand(sA, 46, 2, "#d96f2e");
+    clockTex.needsUpdate = true;
+  }
+  drawClock(); setInterval(drawClock, 1000);
+  var clockMesh = new THREE.Mesh(new THREE.CircleGeometry(0.52, 28),
+    new THREE.MeshStandardMaterial({ map: clockTex, roughness: .8 }));
+  clockMesh.position.set(-0.9, 3.5, ROOM.zBack + 0.17);
+  scene.add(clockMesh);
+  scene.add(cyl(0.56, 0.56, 0.05, 0x8a6844, -0.9, 3.5, ROOM.zBack + 0.13).rotateX(Math.PI/2));
+
+  /* ---------- bookshelf (left wall) ---------- */
+  (function buildShelf(){
+    var g = new THREE.Group();
+    var wood = 0x9a744e;
+    g.add(box(0.5, 2.6, 1.9, wood, 0, 1.3, 0));
+    var bookCols = [0xd96f4e,0x5b8dd9,0x57a773,0xf2c14e,0x9678c9,0xef7aa0,0x3d7ea6];
+    for(var s=0;s<3;s++){
+      var y = 0.55 + s*0.78;
+      g.add(box(0.54, 0.05, 1.8, 0xb08954, 0.03, y+0.32, 0));
+      var z = -0.78;
+      while(z < 0.55){
+        if(Math.random() < 0.16){ z += 0.3; continue; }
+        var bw = 0.09 + Math.random()*0.07, bh = 0.34 + Math.random()*0.14;
+        g.add(box(0.3, bh, bw, bookCols[(Math.random()*bookCols.length)|0], 0.06, y + bh/2 - 0.12, z + bw/2));
+        z += bw + 0.015;
+      }
+      if(s===1) g.add(box(0.34, 0.24, 0.5, 0xe8ddc8, 0.05, y + 0.05, 0.55)); /* storage box */
+    }
+    g.add(cyl(0.13, 0.1, 0.2, 0xc96f4a, 0, 2.72, -0.5));
+    g.add(sphM(0.22, 0x6fae5f, 0, 2.95, -0.5));
+    g.add(box(0.3, 0.07, 0.44, 0x5b8dd9, 0, 2.66, 0.45), box(0.28, 0.06, 0.4, 0xd96f4e, 0, 2.73, 0.45));
+    g.position.set(-ROOM.x + 0.36, 0, -3.4);
+    scene.add(g);
+  })();
+
+  /* ---------- whiteboard (left wall) ---------- */
+  var BOARD_POS = { x: -ROOM.x + 0.16, z: -1.2 };
+  (function buildBoard(){
+    var tex = canvasTex(512, 340, function(c){
+      c.fillStyle = "#ffffff"; c.fillRect(0,0,512,340);
+      c.fillStyle = "#3d3227"; c.font = "bold 26px sans-serif";
+      c.fillText("本周清单", 26, 44);
+      c.strokeStyle = "#d8d2c4"; c.lineWidth = 2;
+      var items = ["出大纲","验片","回消息","订耗材","复盘"];
+      c.font = "20px sans-serif";
+      items.forEach(function(it, i){
+        var y = 84 + i*44;
+        c.strokeRect(28, y-19, 20, 20);
+        if(i<2){ c.strokeStyle = "#57a773"; c.lineWidth = 3;
+          c.beginPath(); c.moveTo(31, y-9); c.lineTo(37, y-3); c.lineTo(46, y-17); c.stroke();
+          c.strokeStyle = "#d8d2c4"; c.lineWidth = 2; }
+        c.fillStyle = "#5a4f40"; c.fillText(it, 60, y);
+      });
+      var bars = [0.4, 0.65, 0.5, 0.85], cols = ["#5b8dd9","#57a773","#f2c14e","#d96f4e"];
+      c.fillStyle = "#3d3227"; c.font = "bold 22px sans-serif"; c.fillText("进度", 330, 44);
+      bars.forEach(function(v, i){
+        c.fillStyle = cols[i]; c.fillRect(330 + i*42, 250 - v*150, 28, v*150);
+      });
+      c.strokeStyle = "#bbb"; c.beginPath(); c.moveTo(322, 250); c.lineTo(492, 250); c.stroke();
+      [["#ef7aa0",452,84],["#f2c14e",470,120],["#57a773",440,140]].forEach(function(mg){
+        c.fillStyle = mg[0]; c.beginPath(); c.arc(mg[1], mg[2], 9, 0, 7); c.fill();
+      });
+    });
+    var b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.7, 2.6),
+      [new THREE.MeshStandardMaterial({ map: tex, roughness: .6 }),
+       mat(0xb9b0a0), mat(0xb9b0a0), mat(0xb9b0a0), mat(0xb9b0a0), mat(0xb9b0a0)]);
+    /* textured face is +x, pointing into the room */
+    b.position.set(BOARD_POS.x, 1.85, BOARD_POS.z);
+    b.castShadow = true;
+    scene.add(b);
+    var tray = box(0.16, 0.05, 2.2, 0xb9b0a0, BOARD_POS.x + 0.06, 0.95, BOARD_POS.z);
+    scene.add(tray);
+    scene.add(box(0.05, 0.05, 0.3, 0xd94f4f, BOARD_POS.x + 0.06, 1.0, BOARD_POS.z - 0.5),
+              box(0.05, 0.05, 0.3, 0x3d6ad9, BOARD_POS.x + 0.06, 1.0, BOARD_POS.z - 0.1));
+  })();
+
+  /* ---------- water cooler (right wall) ---------- */
+  var COOLER_POS = { x: ROOM.x - 0.55, z: -1.0 };
+  (function buildCooler(){
+    var g = new THREE.Group();
+    g.add(box(0.62, 1.05, 0.62, 0xf4f1ea, 0, 0.53, 0));
+    var bucket = cyl(0.26, 0.3, 0.62, 0x7cc4ea, 0, 1.38, 0,
+      { transparent: true, opacity: 0.55, roughness: 0.2 });
+    g.add(bucket);
+    g.add(cyl(0.27, 0.27, 0.1, 0xdfe9ee, 0, 1.06, 0));
+    g.add(box(0.1, 0.16, 0.06, 0x3d6ad9, -0.14, 0.82, 0.32), box(0.1, 0.16, 0.06, 0xd94f4f, 0.14, 0.82, 0.32));
+    g.add(box(0.4, 0.3, 0.05, 0xcfd8dc, 0, 0.6, 0.3));
+    /* paper cups beside */
+    for(var i=0;i<3;i++) g.add(cyl(0.05, 0.038, 0.11, 0xffffff, 0.55, 0.06 + i*0.1, 0.25));
+    g.add(box(0.3, 0.02, 0.3, 0xd9c9a8, 0.55, 0.01, 0.25));
+    g.position.set(COOLER_POS.x, 0, COOLER_POS.z);
+    scene.add(g);
+  })();
+
+  /* ---------- plants ---------- */
+  function plant(x, z, s){
+    var g = new THREE.Group();
+    g.add(cyl(0.2*s, 0.15*s, 0.34*s, 0xc96f4a, 0, 0.17*s, 0));
+    g.add(cyl(0.035*s, 0.045*s, 0.4*s, 0x7a5c3e, 0, 0.5*s, 0));
+    g.add(sphM(0.3*s, 0x6fae5f, 0, 0.85*s, 0), sphM(0.22*s, 0x7fbb6a, 0.18*s, 0.7*s, 0.1*s),
+          sphM(0.2*s, 0x5f9e52, -0.17*s, 0.72*s, -0.08*s));
+    g.position.set(x, 0, z); scene.add(g);
+  }
+  plant(-6.6, -4.6, 1.25); plant(6.7, -4.6, 1.1); plant(-6.7, 1.6, 0.95);
+
+  /* ---------- desks ---------- */
+  var DESKS = {
+    Muse:   { x:-4.55, z:-3.3, row:"back",  screen:"doc"   },
+    doubao:   { x:-2.28, z:-3.3, row:"back",  screen:"chart" },
+    deepseek: { x: 0.0,  z:-3.3, row:"back",  screen:"code"  },
+    chatgpt:  { x: 2.28, z:-3.3, row:"back",  screen:"doc"   },
+    jimeng:   { x: 4.55, z:-3.3, row:"back",  screen:"chart" },
+    claude:   { x:-3.6,  z: 1.9, row:"front", screen:"code"  },
+    grok:     { x: 0.0,  z: 1.9, row:"front", screen:"chart" },
+    gemini:   { x: 3.6,  z: 1.9, row:"front", screen:"doc"   }
+  };
+  function screenTex(kind){
+    return canvasTex(256, 160, function(c){
+      if(kind==="code"){
+        c.fillStyle = "#232733"; c.fillRect(0,0,256,160);
+        var cols = ["#7ee0a3","#82aaff","#f2c14e","#ef7aa0","#c3e2ff"];
+        for(var i=0;i<11;i++){
+          var y = 12 + i*13, x = 14 + (i%3)*16, n = 2 + (Math.random()*3|0);
+          for(var j=0;j<n;j++){ var w = 22 + Math.random()*46;
+            c.fillStyle = cols[(Math.random()*cols.length)|0]; c.fillRect(x, y, w, 6); x += w + 8; }
+        }
+      } else if(kind==="chart"){
+        c.fillStyle = "#fbfcfe"; c.fillRect(0,0,256,160);
+        c.fillStyle = "#3d3227"; c.fillRect(14, 12, 90, 8);
+        var cols2 = ["#5b8dd9","#57a773","#f2c14e","#d96f4e","#9678c9"];
+        for(var k=0;k<5;k++){ var h = 30 + Math.random()*70;
+          c.fillStyle = cols2[k]; c.fillRect(22 + k*44, 140 - h, 28, h); }
+        c.strokeStyle = "#ccd"; c.beginPath(); c.moveTo(14,140); c.lineTo(242,140); c.stroke();
+      } else {
+        c.fillStyle = "#ffffff"; c.fillRect(0,0,256,160);
+        c.fillStyle = "#3d3227"; c.fillRect(16, 14, 130, 10);
+        c.fillStyle = "#c9cfd6";
+        for(var m=0;m<9;m++) c.fillRect(16, 40 + m*13, 224 - Math.random()*70, 6);
+      }
+    });
+  }
+  function nameplateTex(name){
+    return canvasTex(256, 72, function(c){
+      c.fillStyle = "#fdf6e3"; c.fillRect(0,0,256,72);
+      c.strokeStyle = "#d9bd93"; c.lineWidth = 5; c.strokeRect(4,4,248,64);
+      c.fillStyle = "#5a4632"; c.font = "bold 34px sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      c.fillText(name, 128, 40);
+    });
+  }
+  Object.keys(DESKS).forEach(function(id){
+    var d = DESKS[id], emp = empById(id), g = new THREE.Group();
+    var top = box(1.7, 0.07, 0.85, 0xa87f4c, 0, 0.74, 0); g.add(top);
+    [[-0.78,-0.34],[0.78,-0.34],[-0.78,0.34],[0.78,0.34]].forEach(function(p){
+      g.add(box(0.07, 0.72, 0.07, 0x8a6844, p[0], 0.36, p[1]));
+    });
+    /* monitor */
+    var st = screenTex(d.screen);
+    var scr = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.5, 0.04),
+      [mat(0x2c2f36),mat(0x2c2f36),mat(0x2c2f36),mat(0x2c2f36),mat(0x2c2f36),
+       new THREE.MeshStandardMaterial({ map: st, emissive: 0xffffff, emissiveMap: st, emissiveIntensity: 0.55, roughness: .4 })]);
+    scr.position.set(0, 1.12, -0.18); scr.castShadow = true; g.add(scr);
+    g.add(box(0.08, 0.3, 0.08, 0x2c2f36, 0, 0.9, -0.2), box(0.34, 0.03, 0.2, 0x2c2f36, 0, 0.76, -0.2));
+    /* keyboard / mouse / mug / papers / pens / lamp */
+    g.add(box(0.52, 0.025, 0.19, 0xe8e4da, 0, 0.79, 0.02));
+    g.add(box(0.09, 0.03, 0.14, 0xd8d2c4, 0.42, 0.79, 0.02));
+    var mug = cyl(0.05, 0.045, 0.1, parseInt(emp.color.slice(1), 16), -0.52, 0.83, 0.08); g.add(mug);
+    g.add(box(0.3, 0.012, 0.4, 0xffffff, -0.3, 0.79, 0.16).rotateY(0.2));
+    g.add(cyl(0.045, 0.04, 0.11, 0x8a6844, 0.62, 0.83, -0.1));
+    [0xd94f4f, 0x3d6ad9, 0x57a773].forEach(function(pc, i){
+      var pen = cyl(0.008, 0.008, 0.15, pc, 0.6 + i*0.03, 0.92, -0.1);
+      pen.rotation.z = 0.25 - i*0.2; g.add(pen);
+    });
+    g.add(cyl(0.09, 0.11, 0.03, 0x5a4f40, 0.68, 0.79, -0.28));
+    var arm = cyl(0.02, 0.02, 0.42, 0x5a4f40, 0.68, 1.0, -0.28); arm.rotation.z = 0.5; g.add(arm);
+    var shade = cyl(0.02, 0.1, 0.12, 0xf2c14e, 0.57, 1.2, -0.28, { emissive: 0xf2c14e, emissiveIntensity: 0.35 });
+    shade.rotation.z = 0.9; g.add(shade);
+    /* nameplate */
+    var plate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.17, 0.02),
+      [mat(0xfdf6e3),mat(0xfdf6e3),mat(0xfdf6e3),mat(0xfdf6e3),
+       new THREE.MeshStandardMaterial({ map: nameplateTex(emp.name), roughness: .7 }), mat(0xfdf6e3)]);
+    plate.position.set(0, 0.86, 0.44); plate.rotation.x = -0.25; g.add(plate);
+    /* chair */
+    var chair = new THREE.Group();
+    chair.add(box(0.52, 0.07, 0.5, 0x74563a, 0, 0.47, 0));
+    chair.add(box(0.52, 0.62, 0.07, 0x74563a, 0, 0.82, -0.26));
+    chair.add(box(0.46, 0.05, 0.44, parseInt(emp.color.slice(1), 16), 0, 0.52, 0));
+    chair.add(cyl(0.04, 0.04, 0.44, 0x4a4238, 0, 0.22, 0));
+    chair.add(cyl(0.26, 0.28, 0.04, 0x4a4238, 0, 0.03, 0));
+    chair.position.set(0, 0, -0.68);
+    g.add(chair);
+    g.position.set(d.x, 0, d.z);
+    scene.add(g);
+    d.chairZ = d.z - 0.68;
+  });
+
+  /* ---------- faces (canvas, redrawn per mood) ---------- */
+  function drawFace(cv, mood, blink){
+    var c = cv.getContext("2d");
+    c.clearRect(0,0,256,256);
+    c.strokeStyle = "#33261c"; c.fillStyle = "#33261c"; c.lineCap = "round";
+    var ex = [86, 170], ey = 108;
+    function eyeNormal(x){
+      if(blink){ c.lineWidth = 6; c.beginPath(); c.moveTo(x-13, ey); c.lineTo(x+13, ey); c.stroke(); return; }
+      c.beginPath(); c.arc(x, ey, 12, 0, 7); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(x+4, ey-4, 4, 0, 7); c.fill(); c.fillStyle = "#33261c";
+    }
+    function eyeHappy(x){
+      c.lineWidth = 7; c.beginPath(); c.arc(x, ey+4, 13, Math.PI*1.08, Math.PI*1.92); c.stroke();
+    }
+    function eyeSleepy(x){
+      c.lineWidth = 6; c.beginPath(); c.moveTo(x-13, ey-2); c.lineTo(x+13, ey-2); c.stroke();
+      c.beginPath(); c.arc(x, ey-2, 12, 0.15*Math.PI, 0.85*Math.PI); c.stroke();
+    }
+    function brow(x, dy, ang){
+      c.lineWidth = 6; c.beginPath();
+      c.moveTo(x-15, ey-34+dy + (ang>0?5:-5)*0 + (ang? (x<128? ang : -ang) : 0));
+      c.lineTo(x+15, ey-34+dy + (ang? (x<128? -ang : ang) : 0));
+      c.stroke();
+    }
+    if(mood==="开心"){ eyeHappy(ex[0]); eyeHappy(ex[1]); brow(ex[0],-2,0); brow(ex[1],-2,0);
+      c.fillStyle = "#8a4b2a"; c.beginPath(); c.arc(128, 158, 17, 0.1*Math.PI, 0.9*Math.PI); c.fill();
+      c.fillStyle = "#e88"; c.beginPath(); c.arc(128, 166, 9, 0.1*Math.PI, 0.9*Math.PI); c.fill();
+    } else if(mood==="思考"){
+      c.save(); c.translate(6,0); eyeNormal(ex[0]); eyeNormal(ex[1]); c.restore();
+      brow(ex[0],-8,0); brow(ex[1],2,0);
+      c.lineWidth = 6; c.beginPath(); c.moveTo(112, 172); c.lineTo(146, 172); c.stroke();
+    } else if(mood==="摸鱼"){ eyeSleepy(ex[0]); eyeSleepy(ex[1]); brow(ex[0],3,0); brow(ex[1],3,0);
+      c.lineWidth = 5; c.beginPath(); c.arc(128, 166, 8, 0, 7); c.stroke();
+    } else if(mood==="生气"){ eyeNormal(ex[0]); eyeNormal(ex[1]); brow(ex[0],2,7); brow(ex[1],2,7);
+      c.lineWidth = 6; c.beginPath(); c.arc(128, 182, 13, Math.PI*1.15, Math.PI*1.85); c.stroke();
+    } else { /* 认真工作 */
+      eyeNormal(ex[0]); eyeNormal(ex[1]); brow(ex[0],-3,0); brow(ex[1],-3,0);
+      c.lineWidth = 6; c.beginPath(); c.arc(128, 156, 12, 0.2*Math.PI, 0.8*Math.PI); c.stroke();
+    }
+    /* blush */
+    c.fillStyle = "rgba(244,150,130,.45)";
+    c.beginPath(); c.arc(52, 142, 13, 0, 7); c.fill();
+    c.beginPath(); c.arc(204, 142, 13, 0, 7); c.fill();
+  }
+
+  /* ---------- characters ---------- */
+  var HAIR_COLORS = { Muse:0x6b4a2f, jimeng:0x3d2c22, chatgpt:0x2f2a26, doubao:0x54402c,
+                      deepseek:0x23272e, claude:0x4a3226, grok:0x1f2226, gemini:0x7a5230 };
+  function buildHair(style, color){
+    var g = new THREE.Group(), m = mat(color, { roughness: 1 });
+    function hs(r, x, y, z, sx, sy, sz){
+      var s = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), m);
+      s.position.set(x,y,z); s.scale.set(sx||1, sy||1, sz||1); s.castShadow = true; g.add(s); return s;
+    }
+    function hb(w,h,d, x,y,z, rz){
+      var b = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m);
+      b.position.set(x,y,z); if(rz) b.rotation.z = rz; b.castShadow = true; g.add(b); return b;
+    }
+    if(style==="bob"){ hs(0.365, 0, 0.06, -0.03, 1, 1.02, 1); hb(0.16,0.42,0.3, -0.31,-0.12,0.02); hb(0.16,0.42,0.3, 0.31,-0.12,0.02); }
+    else if(style==="bun"){ hs(0.35, 0, 0.1, -0.04, 1, 0.82, 1); hs(0.15, 0, 0.42, -0.14); }
+    else if(style==="short"){ hs(0.35, 0, 0.09, -0.03, 1, 0.8, 1); }
+    else if(style==="side"){ hs(0.35, 0, 0.09, -0.03, 1, 0.84, 1); hb(0.4,0.14,0.3, 0.1,0.2,0.2, -0.25); hb(0.14,0.34,0.26, 0.32,-0.06,0); }
+    else if(style==="flat"){ hs(0.35, 0, 0.13, -0.02, 1, 0.55, 1); }
+    else if(style==="swept"){ hs(0.35, 0, 0.1, -0.04, 1, 0.8, 1); hb(0.44,0.12,0.24, 0.04,0.22,0.22, 0.18); }
+    else if(style==="spiky"){ hs(0.34, 0, 0.08, -0.03, 1, 0.78, 1);
+      for(var i=0;i<5;i++){ var cone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 8), m);
+        var a = (i/4 - 0.5) * 1.5; cone.position.set(Math.sin(a)*0.2, 0.36, -Math.cos(a)*0.08 + 0.02);
+        cone.rotation.z = -a*0.6; cone.castShadow = true; g.add(cone); } }
+    else if(style==="wave"){ hs(0.36, 0, 0.08, -0.04, 1, 0.95, 1);
+      hb(0.15,0.55,0.24, -0.33,-0.2,-0.02, 0.1); hb(0.15,0.55,0.24, 0.33,-0.2,-0.02, -0.1);
+      hb(0.5,0.6,0.14, 0,-0.18,-0.26); }
+    return g;
+  }
+
+  var chars = {}; /* id -> {group, parts, state...} */
+  function buildChar(emp){
+    var d = DESKS[emp.id];
+    var g = new THREE.Group();
+    var outfit = parseInt(emp.color.slice(1), 16);
+    /* legs */
+    function leg(side){
+      var pivot = new THREE.Group(); pivot.position.set(0.11*side, 0.52, 0);
+      var l = box(0.13, 0.48, 0.15, 0x4c4438, 0, -0.24, 0); pivot.add(l);
+      pivot.add(box(0.13, 0.09, 0.24, 0x33302a, 0, -0.47, 0.045));
+      g.add(pivot); return pivot;
+    }
+    var legL = leg(-1), legR = leg(1);
+    /* body */
+    var bodyG = new THREE.Group(); bodyG.position.y = 0.52; g.add(bodyG);
+    var torso = cyl(0.2, 0.27, 0.52, outfit, 0, 0.26, 0, { roughness: .95 });
+    bodyG.add(torso);
+    bodyG.add(sphM(0.21, outfit, 0, 0.5, 0));
+    /* arms */
+    function arm(side){
+      var pivot = new THREE.Group(); pivot.position.set(0.29*side, 0.46, 0);
+      pivot.add(box(0.11, 0.42, 0.12, outfit, 0, -0.18, 0));
+      pivot.add(sphM(0.055, 0xffd9b8, 0, -0.4, 0));
+      bodyG.add(pivot); return pivot;
+    }
+    var armL = arm(-1), armR = arm(1);
+    /* head */
+    var headG = new THREE.Group(); headG.position.y = 1.06; g.add(headG);
+    var head = sphM(0.34, 0xffd9b8, 0, 0.2, 0); headG.add(head);
+    headG.add(sphM(0.055, 0xffd9b8, -0.34, 0.2, 0), sphM(0.055, 0xffd9b8, 0.34, 0.2, 0));
+    var faceCv = document.createElement("canvas"); faceCv.width = faceCv.height = 256;
+    drawFace(faceCv, emp.mood, false);
+    var faceTex = new THREE.CanvasTexture(faceCv);
+    var face = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46),
+      new THREE.MeshBasicMaterial({ map: faceTex, transparent: true }));
+    face.position.set(0, 0.2, 0.315); headG.add(face);
+    var hair = buildHair(emp.hair, HAIR_COLORS[emp.id] || 0x4a3226);
+    hair.position.y = 0.2; headG.add(hair);
+    if(emp.id==="claude"){
+      var gm = mat(0x33302a, { roughness: .4 });
+      [-0.115, 0.115].forEach(function(x){
+        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.013, 8, 20), gm);
+        ring.position.set(x, 0.21, 0.325); headG.add(ring);
+      });
+      var bridge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.014), gm);
+      bridge.position.set(0, 0.21, 0.33); headG.add(bridge);
+    }
+    /* seated by default */
+    g.position.set(d.x, 0.03, d.chairZ + 0.04);
+    legL.rotation.x = legR.rotation.x = -Math.PI/2;
+    armL.rotation.x = armR.rotation.x = -0.85;
+    scene.add(g);
+    var rec = {
+      emp: emp, group: g, bodyG: bodyG, headG: headG, legL: legL, legR: legR, armL: armL, armR: armR,
+      faceCv: faceCv, faceTex: faceTex, desk: d,
+      mode: "sit",            /* sit | walk | dwell */
+      path: [], pathI: 0, dwellT: 0, dwellKind: null, hostId: null,
+      phase: Math.random()*10, bubbleEl: null, bubbleUntil: 0, blinkAt: 2 + Math.random()*3, blinking: 0,
+      hopT: 0, seatPos: { x: d.x, z: d.chairZ + 0.04 }
+    };
+    chars[emp.id] = rec;
+    return rec;
+  }
+  state.employees.forEach(buildChar);
+
+  /* ---------- 初一 the dog ---------- */
+  var dogBedPos = { x: 5.5, z: 3.9 };
+  (function buildBed(){
+    var bed = cyl(0.58, 0.62, 0.13, 0xe8a58c, dogBedPos.x, 0.065, dogBedPos.z);
+    scene.add(bed);
+    scene.add(cyl(0.44, 0.44, 0.16, 0xf6d9c8, dogBedPos.x, 0.08, dogBedPos.z));
+  })();
+  var dog = (function buildDog(){
+    var g = new THREE.Group();
+    var merle = 0xb9c2cb, dark = 0x59636e, white = 0xf7f4ee;
+    var bodyG = new THREE.Group(); bodyG.position.y = 0.52; g.add(bodyG);
+    var body = sphM(0.34, merle, 0, 0, 0); body.scale.set(0.92, 0.78, 1.5); bodyG.add(body);
+    /* merle patches */
+    [[0.2,0.14,-0.2,0.16],[-0.18,0.1,0.25,0.13],[0.05,0.22,0.35,0.11],[-0.22,-0.02,-0.35,0.12]].forEach(function(p){
+      var s = sphM(p[3], dark, p[0], p[1], p[2]); s.scale.set(1, 0.55, 1.3); bodyG.add(s);
+    });
+    var chest = sphM(0.24, white, 0, -0.08, 0.42); chest.scale.set(0.9, 1, 0.7); bodyG.add(chest);
+    /* head */
+    var headG = new THREE.Group(); headG.position.set(0, 0.16, 0.55); bodyG.add(headG);
+    var skull = sphM(0.21, merle, 0, 0, 0); skull.scale.set(0.95, 0.9, 1); headG.add(skull);
+    var patchEye = sphM(0.13, dark, 0.1, 0.03, 0.1); patchEye.scale.set(0.8, 0.8, 0.6); headG.add(patchEye);
+    var blaze = box(0.09, 0.2, 0.02, white, 0, 0.08, 0.185); blaze.rotation.x = 0.25; headG.add(blaze);
+    var muzzle = box(0.16, 0.12, 0.16, white, 0, -0.08, 0.14); headG.add(muzzle);
+    var nose = box(0.09, 0.06, 0.05, 0x232323, 0, -0.05, 0.23); headG.add(nose);
+    var nosePink = box(0.05, 0.02, 0.02, 0xf2a0b5, 0.01, -0.015, 0.245); headG.add(nosePink);
+    var eyeGeo = new THREE.SphereGeometry(0.026, 10, 8);
+    var eyeB = new THREE.Mesh(eyeGeo, new THREE.MeshBasicMaterial({ color: 0x2f7fe0 })); /* dog's right = blue */
+    eyeB.position.set(-0.085, 0.045, 0.175); headG.add(eyeB);
+    var eyeBr = new THREE.Mesh(eyeGeo, new THREE.MeshBasicMaterial({ color: 0x4a2f1d })); /* left = brown */
+    eyeBr.position.set(0.085, 0.045, 0.175); headG.add(eyeBr);
+    /* semi-flop ears */
+    [-1, 1].forEach(function(s){
+      var ear = box(0.09, 0.2, 0.05, dark, 0.17*s, 0.14, -0.02);
+      ear.rotation.z = s * 0.5; ear.rotation.x = 0.15; headG.add(ear);
+    });
+    /* legs */
+    function dleg(x, z){
+      var pivot = new THREE.Group(); pivot.position.set(x, -0.12, z);
+      pivot.add(box(0.09, 0.4, 0.1, 0xd8dde2, 0, -0.2, 0));
+      pivot.add(box(0.09, 0.06, 0.14, white, 0, -0.4, 0.02));
+      bodyG.add(pivot); return pivot;
+    }
+    var legs = [dleg(-0.16, 0.32), dleg(0.16, 0.32), dleg(-0.16, -0.34), dleg(0.16, -0.34)];
+    /* tail: dark with white tip */
+    var tail = new THREE.Group(); tail.position.set(0, 0.1, -0.5); bodyG.add(tail);
+    var t1 = cyl(0.045, 0.055, 0.34, dark, 0, 0.14, -0.08); t1.rotation.x = 0.7; tail.add(t1);
+    var t2 = cyl(0.035, 0.042, 0.16, white, 0, 0.3, -0.19); t2.rotation.x = 0.7; tail.add(t2);
+    g.position.set(-4, 0, 3.15);
+    scene.add(g);
+    return { group: g, bodyG: bodyG, headG: headG, legs: legs, tail: tail,
+             mode: "patrol", dir: 1, t: Math.random()*6, phase: 0, target: null };
+  })();
+
+  /* ================= bubbles ================= */
+  var bubbleLayer = document.getElementById("bubbleLayer");
+  var nowS = 0;
+  function showBubble(owner, text, dur){
+    if(!owner.bubbleEl){
+      var d = document.createElement("div");
+      d.className = "bubble"; d.style.display = "none";
+      bubbleLayer.appendChild(d); owner.bubbleEl = d;
+    }
+    owner.bubbleEl.textContent = text;
+    owner.bubbleUntil = nowS + (dur || 2.6);
+  }
+  var _v = new THREE.Vector3();
+  function placeBubble(owner, worldPos){
+    var el = owner.bubbleEl;
+    if(!el) return;
+    if(nowS > (owner.bubbleUntil || 0)){ el.style.display = "none"; return; }
+    _v.copy(worldPos).project(camera);
+    if(_v.z > 1){ el.style.display = "none"; return; }
+    el.style.display = "block";
+    el.style.left = ((_v.x*0.5 + 0.5) * wrap.clientWidth) + "px";
+    el.style.top = ((-_v.y*0.5 + 0.5) * wrap.clientHeight - 8) + "px";
+  }
+
+  /* ================= walking system ================= */
+  var AISLE = -0.75, BACKLANE = -4.62, FRONTLANE = 3.35;
+  function routeTo(rec, dest){
+    var pts = [], sx = rec.seatPos.x;
+    if(rec.desk.row === "back") pts.push({ x: sx, z: BACKLANE });
+    else pts.push({ x: sx, z: AISLE });
+    var cur = pts[pts.length-1];
+    function hTo(x){ if(Math.abs(x-cur.x) > 0.02){ pts.push({ x:x, z:cur.z }); cur = pts[pts.length-1]; } }
+    function vTo(z){ if(Math.abs(z-cur.z) > 0.02){ pts.push({ x:cur.x, z:z }); cur = pts[pts.length-1]; } }
+    if(dest.lane === "back"){
+      if(cur.z !== BACKLANE){ hTo(cur.x < 0 ? -6.3 : 6.3); vTo(BACKLANE); }
+      hTo(dest.x); vTo(dest.z);
+    } else if(dest.lane === "front"){
+      if(cur.z === BACKLANE){ hTo(cur.x < 0 ? -6.3 : 6.3); vTo(AISLE); }
+      hTo(cur.x < 0 ? -1.8 : 1.8); vTo(FRONTLANE); hTo(dest.x); vTo(dest.z);
+    } else { /* aisle */
+      if(cur.z === BACKLANE){ hTo(cur.x < 0 ? -6.3 : 6.3); vTo(AISLE); }
+      if(dest.colX !== undefined){ hTo(dest.colX); vTo(dest.z); hTo(dest.x); }
+      else { hTo(dest.x); vTo(dest.z); }
+    }
+    return pts;
+  }
+  var DESTS = {
+    board:  { lane:"aisle", colX:-6.3, x:-6.1, z:-1.2, face:-Math.PI/2, lines:["这块再改改","进度还行","这个指标不错","清单划掉两项"] },
+    cooler: { lane:"aisle", colX: 6.3, x: 5.9, z:-1.0, face: Math.PI/2, lines:["接杯水~","歇口气","水真凉快"] },
+    window: { lane:"back",  x: 3.6, z:-4.3, face: Math.PI, lines:["放空一下…","今天天不错","云在动"] }
+  };
+  var VISIT_ASK = ["这个你怎么看？","帮我瞄一眼","这个需求急吗？","下午有空吗？"];
+  var VISIT_REPLY = ["我觉得可以","没问题","下午给你","好，我看看"];
+  var awayCount = 0, departTimer = 5;
+
+  function startStroll(rec){
+    var r = Math.random();
+    var dest, kind;
+    if(r < 0.35){
+      var others = state.employees.filter(function(e){ return e.id !== rec.emp.id; });
+      var host = others[(Math.random()*others.length)|0], hd = DESKS[host.id];
+      if(hd.row === "back") dest = { lane:"aisle", x: hd.x, z: hd.z + 1.15, face: Math.PI };
+      else dest = { lane:"front", x: hd.x, z: hd.z + 1.15, face: Math.PI };
+      kind = "visit"; rec.hostId = host.id;
+    } else if(r < 0.6){ dest = DESTS.board; kind = "board"; }
+    else if(r < 0.8){ dest = DESTS.cooler; kind = "cooler"; }
+    else { dest = DESTS.window; kind = "window"; }
+    rec.outPath = routeTo(rec, dest);
+    rec.path = rec.outPath.slice();
+    rec.pathI = 0;
+    rec.dwellKind = kind; rec.dwellDest = dest;
+    rec.mode = "walkout";
+    /* stand up */
+    rec.legL.rotation.x = rec.legR.rotation.x = 0;
+    awayCount++;
+  }
+  function startReturn(rec){
+    var pts = rec.outPath.slice().reverse();
+    pts.push({ x: rec.seatPos.x, z: rec.seatPos.z });
+    rec.path = pts; rec.pathI = 0;
+    rec.mode = "walkback"; rec.hostId = null;
+  }
+  function sitDown(rec){
+    rec.mode = "sit";
+    rec.group.position.set(rec.seatPos.x, 0.03, rec.seatPos.z);
+    rec.group.rotation.y = 0;
+    rec.legL.rotation.x = rec.legR.rotation.x = -Math.PI/2;
+    awayCount--;
+  }
+  function lerpAngle(a, b, t){
+    var d = (b - a) % (Math.PI*2);
+    if(d > Math.PI) d -= Math.PI*2;
+    if(d < -Math.PI) d += Math.PI*2;
+    return a + d * t;
+  }
+  function stepWalk(rec, dt){
+    var g = rec.group;
+    if(rec.pathI >= rec.path.length) return true;
+    var tgt = rec.path[rec.pathI];
+    var dx = tgt.x - g.position.x, dz = tgt.z - g.position.z;
+    var dist = Math.hypot(dx, dz), step = 1.7 * dt;
+    if(dist <= step){ g.position.x = tgt.x; g.position.z = tgt.z; rec.pathI++; }
+    else { g.position.x += dx/dist*step; g.position.z += dz/dist*step; }
+    if(dist > 0.001) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt*9));
+    rec.phase += dt * 9;
+    var s = Math.sin(rec.phase);
+    rec.legL.rotation.x = s * 0.55; rec.legR.rotation.x = -s * 0.55;
+    rec.armL.rotation.x = -s * 0.38; rec.armR.rotation.x = s * 0.38;
+    rec.armL.rotation.z = 0; rec.armR.rotation.z = 0;
+    g.position.y = Math.abs(Math.cos(rec.phase)) * 0.045;
+    return rec.pathI >= rec.path.length;
+  }
+
+  /* ================= per-character update ================= */
+  var WORK_LINES = ["这个快好了","再检查一遍","大纲先过一遍","数据对上了","嗯，这个思路行"];
+  function updateChar(rec, dt, t){
+    var emp = rec.emp, g = rec.group;
+    /* blink */
+    rec.blinkAt -= dt;
+    if(rec.blinkAt <= 0 && rec.blinking <= 0){ rec.blinking = 0.13; drawFace(rec.faceCv, emp.mood, true); rec.faceTex.needsUpdate = true; }
+    if(rec.blinking > 0){ rec.blinking -= dt; if(rec.blinking <= 0){ drawFace(rec.faceCv, emp.mood, false); rec.faceTex.needsUpdate = true; rec.blinkAt = 2.2 + Math.random()*3.2; } }
+
+    if(rec.mode === "walkout"){
+      if(stepWalk(rec, dt)){
+        rec.mode = "dwell";
+        rec.dwellT = 4 + Math.random()*3;
+        rec.dwellStage = 0;
+        if(rec.dwellKind === "visit"){
+          showBubble(rec, VISIT_ASK[(Math.random()*VISIT_ASK.length)|0], 2.2);
+        } else if(rec.dwellDest && rec.dwellDest.lines){
+          showBubble(rec, rec.dwellDest.lines[(Math.random()*rec.dwellDest.lines.length)|0], 2.6);
+        }
+      }
+    } else if(rec.mode === "dwell"){
+      var dest = rec.dwellDest;
+      g.rotation.y = lerpAngle(g.rotation.y, dest.face, Math.min(1, dt*6));
+      g.position.y = 0;
+      rec.legL.rotation.x *= 0.8; rec.legR.rotation.x *= 0.8;
+      rec.dwellT -= dt;
+      if(rec.dwellKind === "board"){
+        rec.armR.rotation.x = -1.9 + Math.sin(t*2.2 + rec.phase)*0.25;
+        rec.armL.rotation.x = -0.2;
+      } else if(rec.dwellKind === "cooler"){
+        var bend = (Math.sin(t*1.4 + rec.phase) > 0.55) ? 0.38 : 0.05;
+        rec.bodyG.rotation.x += (bend - rec.bodyG.rotation.x) * Math.min(1, dt*6);
+        rec.armR.rotation.x = -0.9 + Math.sin(t*3 + rec.phase)*0.1;
+      } else if(rec.dwellKind === "window"){
+        rec.armL.rotation.x = rec.armR.rotation.x = -0.15;
+        rec.headG.rotation.z = Math.sin(t*0.7 + rec.phase)*0.05;
+      } else if(rec.dwellKind === "visit"){
+        rec.armR.rotation.x = -0.5 + Math.sin(t*2.6 + rec.phase)*0.18;
+        if(rec.dwellStage === 0 && rec.dwellT < 2.6){
+          rec.dwellStage = 1;
+          var host = chars[rec.hostId];
+          if(host) showBubble(host, VISIT_REPLY[(Math.random()*VISIT_REPLY.length)|0], 2.2);
+        }
+      }
+      if(rec.dwellT <= 0){ rec.bodyG.rotation.x = 0; rec.headG.rotation.z = 0; startReturn(rec); }
+    } else if(rec.mode === "walkback"){
+      if(stepWalk(rec, dt)) sitDown(rec);
+    } else { /* sit */
+      var typing = Math.sin(t*7 + rec.phase);
+      var typing2 = Math.sin(t*7 + rec.phase + Math.PI);
+      rec.bodyG.rotation.x = 0.04;
+      rec.headG.rotation.z = 0;
+      if(emp.mood === "思考"){
+        rec.armR.rotation.x = -1.5; rec.armL.rotation.x = -0.85 + typing*0.1;
+        rec.headG.rotation.z = 0.1;
+      } else if(emp.mood === "摸鱼"){
+        rec.bodyG.rotation.x = -0.15;
+        rec.armL.rotation.x = -0.35; rec.armR.rotation.x = -0.35;
+        rec.headG.rotation.x = Math.sin(t*0.9 + rec.phase) > 0.86 ? 0.22 : 0; /* nod off */
+      } else if(emp.mood === "生气"){
+        rec.armL.rotation.x = -0.85 + typing*0.22; rec.armR.rotation.x = -0.85 + typing2*0.22;
+        rec.headG.rotation.y = Math.sin(t*1.7 + rec.phase)*0.08;
+      } else if(emp.status === "喝水中"){
+        var cyc = (t + rec.phase) % 5;
+        rec.armR.rotation.x = cyc < 1.3 ? -2.2 + Math.sin(cyc/1.3*Math.PI)*0.25 : -0.85 + typing2*0.1;
+        rec.armL.rotation.x = -0.85 + typing*0.1;
+        rec.headG.rotation.x = cyc < 1.3 ? -0.18 : 0;
+      } else {
+        rec.armL.rotation.x = -0.85 + typing*0.13;
+        rec.armR.rotation.x = -0.85 + typing2*0.13;
+        rec.headG.rotation.x = 0;
+        if(emp.mood === "开心") rec.bodyG.position.y = Math.abs(Math.sin(t*2.4 + rec.phase))*0.03;
+        else rec.bodyG.position.y = 0;
+      }
+      if(emp.mood !== "开心") rec.bodyG.position.y = 0;
+      /* occasional work mutter */
+      if(Math.random() < dt * 0.02) showBubble(rec, WORK_LINES[(Math.random()*WORK_LINES.length)|0], 2.4);
+    }
+    /* celebration hop */
+    if(rec.hopT > 0){
+      rec.hopT -= dt;
+      var hp = Math.max(0, rec.hopT);
+      g.position.y = (rec.mode === "sit" ? 0.03 : 0) + Math.sin((1.2-hp)/1.2 * Math.PI * 3) * 0.16 * (hp/1.2 + 0.3);
+      if(rec.hopT <= 0) g.position.y = rec.mode === "sit" ? 0.03 : 0;
+    }
+    /* bubble projection */
+    _v.set(g.position.x, g.position.y + 2.0, g.position.z);
+    placeBubble(rec, _v);
+  }
+
+  /* ================= dog update ================= */
+  function dogWalkTo(dt, tx, tz, speed){
+    var g = dog.group;
+    var dx = tx - g.position.x, dz = tz - g.position.z;
+    var dist = Math.hypot(dx, dz), step = speed * dt;
+    if(dist <= step){ g.position.x = tx; g.position.z = tz; return true; }
+    g.position.x += dx/dist*step; g.position.z += dz/dist*step;
+    g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt*8));
+    dog.phase += dt * 8.5;
+    var s = Math.sin(dog.phase);
+    dog.legs[0].rotation.x = s*0.5; dog.legs[3].rotation.x = s*0.5;
+    dog.legs[1].rotation.x = -s*0.5; dog.legs[2].rotation.x = -s*0.5;
+    dog.bodyG.position.y = 0.52 + Math.abs(Math.cos(dog.phase))*0.03;
+    return false;
+  }
+  function dogLegsRest(){
+    dog.legs.forEach(function(l){ l.rotation.x *= 0.85; });
+  }
+  function updateDog(dt, t){
+    dog.tail.rotation.y = Math.sin(t*5.5)*0.35;
+    if(dog.mode === "patrol"){
+      dog.t -= dt;
+      var tx = dog.dir > 0 ? 5.6 : -5.6;
+      if(dogWalkTo(dt, tx, 3.15, 1.05)){
+        if(dog.dir > 0 && Math.random() < 0.45){ dog.mode = "toBed"; }
+        else dog.dir *= -1;
+      }
+      if(Math.random() < dt*0.03) showBubble(dog, "汪！", 1.2);
+    } else if(dog.mode === "toBed"){
+      if(dogWalkTo(dt, dogBedPos.x, dogBedPos.z, 1.05)){
+        dog.mode = "sleep"; dog.t = 6 + Math.random()*4;
+        dog.group.rotation.y = -0.6;
+      }
+    } else if(dog.mode === "sleep"){
+      dog.t -= dt;
+      dogLegsRest();
+      dog.bodyG.position.y += ((0.36) - dog.bodyG.position.y) * Math.min(1, dt*4);
+      dog.headG.rotation.x = 0.35;
+      dog.tail.rotation.y = Math.sin(t*1.6)*0.12;
+      if(Math.random() < dt*0.1) showBubble(dog, "Zzz", 1.4);
+      if(dog.t <= 0){ dog.mode = "wake"; }
+    } else if(dog.mode === "wake"){
+      dog.bodyG.position.y += (0.52 - dog.bodyG.position.y) * Math.min(1, dt*4);
+      dog.headG.rotation.x *= 0.85;
+      if(Math.abs(dog.bodyG.position.y - 0.52) < 0.02){ dog.mode = "patrol"; dog.dir = -1; }
+    }
+    _v.set(dog.group.position.x, dog.group.position.y + 1.15, dog.group.position.z);
+    placeBubble(dog, _v);
+  }
+
+  /* ================= interaction ================= */
+  Object.keys(chars).forEach(function(id){ chars[id].group.userData.cid = id; });
+  var ray = new THREE.Raycaster(), mouseV = new THREE.Vector2();
+  var downPos = null;
+  renderer.domElement.addEventListener("pointerdown", function(e){
+    downPos = { x: e.clientX, y: e.clientY };
+    dragState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener("pointerup", function(e){
+    dragState.pointers.delete(e.pointerId);
+    if(downPos && Math.hypot(e.clientX-downPos.x, e.clientY-downPos.y) < 6){
+      var r = renderer.domElement.getBoundingClientRect();
+      mouseV.x = ((e.clientX - r.left)/r.width)*2 - 1;
+      mouseV.y = -((e.clientY - r.top)/r.height)*2 + 1;
+      ray.setFromCamera(mouseV, camera);
+      var groups = Object.keys(chars).map(function(id){ return chars[id].group; });
+      var hits = ray.intersectObjects(groups, true);
+      if(hits.length){
+        var o = hits[0].object;
+        while(o && !o.userData.cid) o = o.parent;
+        if(o && window.openEmpCard) openEmpCard(o.userData.cid);
+      }
+    }
+    downPos = null;
+  });
+  renderer.domElement.addEventListener("pointercancel", function(e){ dragState.pointers.delete(e.pointerId); });
+
+  var dragState = { pointers: new Map(), lastPinch: 0 };
+  renderer.domElement.addEventListener("pointermove", function(e){
+    if(!dragState.pointers.has(e.pointerId)) return;
+    var prev = dragState.pointers.get(e.pointerId);
+    var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    dragState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if(dragState.pointers.size === 1){
+      sph.theta -= dx * 0.005;
+      sph.phi = Math.max(0.5, Math.min(1.35, sph.phi - dy * 0.004));
+      applyCam();
+    } else if(dragState.pointers.size === 2){
+      var ps = Array.from(dragState.pointers.values());
+      var d = Math.hypot(ps[0].x-ps[1].x, ps[0].y-ps[1].y);
+      if(dragState.lastPinch) {
+        sph.r = Math.max(9, Math.min(23, sph.r - (d - dragState.lastPinch) * 0.03));
+        applyCam();
+      }
+      dragState.lastPinch = d;
+    }
+  });
+  renderer.domElement.addEventListener("wheel", function(e){
+    e.preventDefault();
+    sph.r = Math.max(9, Math.min(23, sph.r + e.deltaY * 0.01));
+    applyCam();
+  }, { passive: false });
+  renderer.domElement.style.touchAction = "none";
+
+  /* ================= UI hooks ================= */
+  window.__officeBubble = function(id, text){
+    if(id && chars[id]) showBubble(chars[id], text, 2.6);
+  };
+  window.__officeSetMood = function(id, mood){
+    var rec = chars[id]; if(!rec) return;
+    drawFace(rec.faceCv, mood, false); rec.faceTex.needsUpdate = true;
+  };
+
+  /* ================= resize & loop ================= */
+  function onResize(){
+    renderer.setSize(W(), H());
+    camera.aspect = W()/H();
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener("resize", onResize);
+  if(window.ResizeObserver) new ResizeObserver(onResize).observe(wrap);
+
+  var clockT = new THREE.Clock();
+  function animate(){
+    requestAnimationFrame(animate);
+    var dt = Math.min(clockT.getDelta(), 0.05);
+    nowS += dt;
+    var t = nowS;
+    /* departures */
+    departTimer -= dt;
+    if(departTimer <= 0){
+      departTimer = 6 + Math.random()*9;
+      if(awayCount < 2){
+        var seated = Object.keys(chars).map(function(id){ return chars[id]; })
+          .filter(function(r){ return r.mode === "sit"; });
+        if(seated.length) startStroll(seated[(Math.random()*seated.length)|0]);
+      }
+    }
+    Object.keys(chars).forEach(function(id){ updateChar(chars[id], dt, t); });
+    updateDog(dt, t);
+    /* celebration hook from the board */
+    if(window.celebrateEmpId !== undefined && celebrateEmpId){
+      var rec = chars[celebrateEmpId];
+      if(rec){ rec.hopT = 1.2; showBubble(rec, "🎉 通过啦！", 2.4); }
+      celebrateEmpId = null;
+    }
+    renderer.render(scene, camera);
+  }
+  animate();
+  setTimeout(function(){ showBubble(chars.Muse, "人都齐了，开始干活 💪", 3); }, 1200);
+})();
+</script>
+</body>
+</html>
