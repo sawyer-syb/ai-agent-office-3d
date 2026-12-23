@@ -1208,17 +1208,34 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
   var awayCount = 0, departTimer = 5;
 
   function startStroll(rec){
-    var r = Math.random();
-    var dest, kind;
-    if(r < 0.35){
-      var others = state.employees.filter(function(e){ return e.id !== rec.emp.id; });
-      var host = others[(Math.random()*others.length)|0], hd = DESKS[host.id];
-      if(hd.row === "back") dest = { lane:"aisle", x: hd.x, z: hd.z + 1.15, face: Math.PI };
-      else dest = { lane:"front", x: hd.x, z: hd.z + 1.15, face: Math.PI };
-      kind = "visit"; rec.hostId = host.id;
-    } else if(r < 0.6){ dest = DESTS.board; kind = "board"; }
-    else if(r < 0.8){ dest = DESTS.cooler; kind = "cooler"; }
-    else { dest = DESTS.window; kind = "window"; }
+    /* destinations already taken by colleagues who are out (no two people in one spot) */
+    var occ = {};
+    Object.keys(chars).forEach(function(id){
+      var o = chars[id];
+      if(o === rec || o.mode === "sit") return;
+      if(o.dwellKind === "visit" && o.hostId) occ["visit:" + o.hostId] = 1;
+      else if(o.dwellKind) occ[o.dwellKind] = 1;
+    });
+    var kinds = ["board", "cooler", "window", "visit"];
+    for(var i = kinds.length - 1; i > 0; i--){ var j = (Math.random()*(i+1))|0; var tmp = kinds[i]; kinds[i] = kinds[j]; kinds[j] = tmp; }
+    var dest = null, kind = null;
+    for(var k = 0; k < kinds.length && !dest; k++){
+      var kd = kinds[k];
+      if(kd === "visit"){
+        /* only visit colleagues who are actually at their desk */
+        var hosts = state.employees.filter(function(e){
+          return e.id !== rec.emp.id && chars[e.id] && chars[e.id].mode === "sit" && !occ["visit:" + e.id];
+        });
+        if(!hosts.length) continue;
+        var host = hosts[(Math.random()*hosts.length)|0], hd = DESKS[host.id];
+        dest = { lane: hd.row === "back" ? "aisle" : "front", x: hd.x, z: hd.z + 1.15, face: Math.PI };
+        kind = "visit"; rec.hostId = host.id;
+      } else {
+        if(occ[kd]) continue;
+        dest = DESTS[kd]; kind = kd;
+      }
+    }
+    if(!dest) return false;
     rec.outPath = routeTo(rec, dest);
     rec.path = rec.outPath.slice();
     rec.pathI = 0;
@@ -1227,6 +1244,7 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
     /* stand up */
     rec.legL.rotation.x = rec.legR.rotation.x = 0;
     awayCount++;
+    return true;
   }
   function startReturn(rec){
     var pts = rec.outPath.slice().reverse();
@@ -1253,6 +1271,33 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
     var tgt = rec.path[rec.pathI];
     var dx = tgt.x - g.position.x, dz = tgt.z - g.position.z;
     var dist = Math.hypot(dx, dz), step = 1.7 * dt;
+    /* collision: never walk through a colleague — wait instead */
+    if(dist > 0.001){
+      var mdx = dx/dist, mdz = dz/dist, blocked = false;
+      Object.keys(chars).forEach(function(id){
+        if(blocked) return;
+        var o = chars[id];
+        if(o === rec || o.mode === "sit") return;
+        var ox = o.group.position.x - g.position.x, oz = o.group.position.z - g.position.z;
+        var od = Math.hypot(ox, oz);
+        if(od > 0.62 || od < 0.0001) return;
+        if(ox*mdx + oz*mdz <= 0.1) return; /* not in front of me */
+        if(o.mode === "dwell"){ blocked = true; return; } /* someone standing there */
+        var oTgt = o.path && o.path[o.pathI];
+        if(oTgt){
+          var odx = oTgt.x - o.group.position.x, odz = oTgt.z - o.group.position.z;
+          var odist = Math.hypot(odx, odz) || 1;
+          var facing = (odx/odist)*mdx + (odz/odist)*mdz;
+          if(facing < -0.3){ blocked = rec.emp.id > o.emp.id; } /* head-on: smaller id goes first */
+          else blocked = true; /* same direction: I am the follower */
+        } else blocked = true;
+      });
+      if(blocked){
+        rec.legL.rotation.x *= 0.8; rec.legR.rotation.x *= 0.8;
+        rec.armL.rotation.x *= 0.8; rec.armR.rotation.x *= 0.8;
+        return false;
+      }
+    }
     if(dist <= step){ g.position.x = tgt.x; g.position.z = tgt.z; rec.pathI++; }
     else { g.position.x += dx/dist*step; g.position.z += dz/dist*step; }
     if(dist > 0.001) g.rotation.y = lerpAngle(g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt*9));
@@ -1490,7 +1535,14 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
       departTimer = 6 + Math.random()*9;
       if(awayCount < 2){
         var seated = Object.keys(chars).map(function(id){ return chars[id]; })
-          .filter(function(r){ return r.mode === "sit"; });
+          .filter(function(r){
+            if(r.mode !== "sit") return false;
+            /* don't pull away a colleague who has a visitor at their desk */
+            return !Object.keys(chars).some(function(id){
+              var o = chars[id];
+              return o !== r && o.mode !== "sit" && o.dwellKind === "visit" && o.hostId === r.emp.id;
+            });
+          });
         if(seated.length) startStroll(seated[(Math.random()*seated.length)|0]);
       }
     }
