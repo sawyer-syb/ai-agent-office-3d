@@ -1058,8 +1058,10 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
       bodyG.add(pivot); return pivot;
     }
     var armL = arm(-1), armR = arm(1);
-    /* head */
-    var headG = new THREE.Group(); headG.position.y = 1.06; g.add(headG);
+    /* neck (bridges torso and head so they never read as separated) */
+    bodyG.add(cyl(0.09, 0.11, 0.26, 0xffd9b8, 0, 0.52, 0));
+    /* head — parented to bodyG so leans/bends/bobs carry the head along */
+    var headG = new THREE.Group(); headG.position.y = 0.54; bodyG.add(headG);
     var head = sphM(0.34, 0xffd9b8, 0, 0.2, 0); headG.add(head);
     headG.add(sphM(0.055, 0xffd9b8, -0.34, 0.2, 0), sphM(0.055, 0xffd9b8, 0.34, 0.2, 0));
     var faceCv = document.createElement("canvas"); faceCv.width = faceCv.height = 256;
@@ -1334,10 +1336,10 @@ renderSpaces(); renderStrip(); renderBoard(); renderPerf(); renderDispatch();
         rec.armL.rotation.x = -0.85 + typing*0.13;
         rec.armR.rotation.x = -0.85 + typing2*0.13;
         rec.headG.rotation.x = 0;
-        if(emp.mood === "开心") rec.bodyG.position.y = Math.abs(Math.sin(t*2.4 + rec.phase))*0.03;
-        else rec.bodyG.position.y = 0;
+        if(emp.mood === "开心") rec.bodyG.position.y = 0.52 + Math.abs(Math.sin(t*2.4 + rec.phase))*0.03;
+        else rec.bodyG.position.y = 0.52;
       }
-      if(emp.mood !== "开心") rec.bodyG.position.y = 0;
+      if(emp.mood !== "开心") rec.bodyG.position.y = 0.52;
       /* occasional work mutter */
       if(Math.random() < dt * 0.02) showBubble(rec, WORK_LINES[(Math.random()*WORK_LINES.length)|0], 2.4);
     }
